@@ -25,6 +25,11 @@ const DEFAULT_MESSAGES = {
         reason:        "reason",
     },
     video: {
+        left: "Pan left",
+        right: "Pan right",
+        up: "Tilt up",
+        down: "Tilt down",
+        home: "Return home",
         stop:       "stop",
         play:       "play",
         pause:      "pause",
