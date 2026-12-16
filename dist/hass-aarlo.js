@@ -1,4 +1,4 @@
-const CARD_VERSION = "0.4.0-beta.2";
+const CARD_VERSION = "0.4.0-beta.3";
 
 const DEFAULT_MESSAGES = {
     author: {
@@ -26,6 +26,11 @@ const DEFAULT_MESSAGES = {
         reason:        "reason",
     },
     video: {
+        left: "Pan left",
+        right: "Pan right",
+        up: "Tilt up",
+        down: "Tilt down",
+        home: "Return home",
         stop:       "stop",
         play:       "play",
         pause:      "pause",
@@ -134,6 +139,30 @@ const CARD_STYLES = `
                 }
                 .box-bottom {
                     bottom: 0;
+                }
+                .box.aarlo-with-ptz {
+                    overflow: visible;
+                }
+                .aarlo-ptz:not([hidden]) {
+                    position: absolute;
+                    bottom: calc(100% + 8px);
+                    right: 8px;
+                    display: grid;
+                    grid-template-areas: ". up ." "left home right" ". down .";
+                    gap: 2px;
+                }
+                .aarlo-ptz button {
+                    border: 0;
+                    border-radius: 50%;
+                    width: 36px;
+                    height: 36px;
+                    background: rgba(0, 0, 0, 0.65);
+                    color: white;
+                    cursor: pointer;
+                    touch-action: manipulation;
+                }
+                .aarlo-ptz button:active, .aarlo-ptz button:disabled {
+                    background: var(--primary-color);
                 }
                 .box-align-left {
                     margin-left: 4px;
@@ -1168,6 +1197,56 @@ const StreamViewMixin = {
                         prefix));
         element.appendChild(this.buildVideoSeekDiv(prefix));
         element.appendChild(this.buildVideoIconDiv(["video-full-screen"], prefix));
+        const pad = document.createElement("div");
+        pad.className = "aarlo-ptz";
+        pad.hidden = true;
+        pad.id = this._id(`${prefix}video-ptz`);
+        for (const direction of ["up", "left", "home", "right", "down"]) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.style.gridArea = direction;
+            button.dataset.direction = direction;
+            button.dataset.axis = direction === "home" ? "home" :
+                ["left", "right"].includes(direction) ? "pan" : "tilt";
+            const icon = document.createElement("ha-icon");
+            icon.icon = direction === "home" ? "mdi:home" : `mdi:arrow-${direction}`;
+            button.appendChild(icon);
+            button.onclick = async (event) => {
+                event.stopPropagation();
+                if (!this.gs.stream || pad.hidden || button.hidden) return;
+                this.showVideoControls(this._defaultControlsTimeout());
+                button.disabled = true;
+                try {
+                    await this._hass.callService("aarlo", "camera_ptz", {
+                        entity_id: this.cc.id,
+                        [button.dataset.axis]: direction === "home" ? true : direction,
+                    });
+                } catch (error) {
+                    this._log(`Camera movement failed: ${error}`);
+                } finally {
+                    button.disabled = false;
+                }
+            };
+            pad.appendChild(button);
+        }
+        element.appendChild(pad);
+    },
+
+    updatePtzControls(live) {
+        const pad = this._melement("video-ptz");
+        if (!pad) return;
+        const attrs = this._hass.states[this.cc.id]?.attributes;
+        const pan = live && attrs?.has_pan === true;
+        const tilt = live && attrs?.has_tilt === true;
+        pad.hidden = !pan && !tilt;
+        pad.parentElement.classList.toggle("aarlo-with-ptz", !pad.hidden);
+        if (pad.hidden) return;
+        for (const button of pad.children) {
+            const axis = button.dataset.axis;
+            button.hidden = axis === "pan" ? !pan : axis === "tilt" && !tilt;
+            button.title = this._i.video[button.dataset.direction];
+            button.setAttribute("aria-label", button.title);
+        }
     },
 
     videoIconClicked(evt) {
@@ -1300,6 +1379,7 @@ const StreamViewMixin = {
     },
 
     updateRecordingView() {
+        this.updatePtzControls(false);
         this._mset("video-stop",{title: this._i.video.stop, icon: "mdi:stop"});
         this._updateFullScreenButton();
     
@@ -1578,6 +1658,7 @@ const StreamViewMixin = {
     },
 
     updateStreamView() {
+        this.updatePtzControls(!!this.gs.stream);
         this._mset("video-stop",{title: this._i.video.stop, icon: "mdi:stop"});
         this._updateFullScreenButton();
     

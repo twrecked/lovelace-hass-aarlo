@@ -52,6 +52,30 @@ export const CARD_STYLES = `
                 .box-bottom {
                     bottom: 0;
                 }
+                .box.aarlo-with-ptz {
+                    overflow: visible;
+                }
+                .aarlo-ptz:not([hidden]) {
+                    position: absolute;
+                    bottom: calc(100% + 8px);
+                    right: 8px;
+                    display: grid;
+                    grid-template-areas: ". up ." "left home right" ". down .";
+                    gap: 2px;
+                }
+                .aarlo-ptz button {
+                    border: 0;
+                    border-radius: 50%;
+                    width: 36px;
+                    height: 36px;
+                    background: rgba(0, 0, 0, 0.65);
+                    color: white;
+                    cursor: pointer;
+                    touch-action: manipulation;
+                }
+                .aarlo-ptz button:active, .aarlo-ptz button:disabled {
+                    background: var(--primary-color);
+                }
                 .box-align-left {
                     margin-left: 4px;
                 }
