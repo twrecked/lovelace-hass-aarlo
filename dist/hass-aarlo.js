@@ -24,6 +24,9 @@ const DEFAULT_MESSAGES = {
         captured:      "captured",
         duration:      "duration",
         reason:        "reason",
+        caption:       "caption",
+        people:        "people",
+        vehicles:      "vehicles",
     },
     video: {
         left: "Pan left",
@@ -973,6 +976,15 @@ const LibraryViewMixin = {
             }
             if ( video.trigger && video.trigger !== '' ) {
                 captured_text += `\n${this._i.library.reason}: ${this._i.trigger[video.trigger.toLowerCase()]}`;
+            }
+            if ( video.caption && video.caption !== '' ) {
+                captured_text += `\n${this._i.library.caption || "caption"}: ${video.caption}`;
+            }
+            if ( video.people && video.people.length > 0 ) {
+                captured_text += `\n${this._i.library.people || "people"}: ${video.people.join(', ')}`;
+            }
+            if ( video.vehicles && video.vehicles.length > 0 ) {
+                captured_text += `\n${this._i.library.vehicles || "vehicles"}: ${video.vehicles.join(', ')}`;
             }
             this._set( id,{title: captured_text, alt: captured_text, src: video.thumbnail} );
             this._show( id );
@@ -2688,7 +2700,19 @@ class AarloGlance extends HTMLElement {
                 this._log( `no-videos: clearing library` );
                 this.ls.recordings    = [];
                 this.cs.lastRecording = null;
+                this.cs.lastCaption   = null;
             }
+        }
+
+        const lastCaptureEntity = this._getState(this.cc.lastCaptureId, null);
+        const lastCaption = lastCaptureEntity && lastCaptureEntity.attributes ? (lastCaptureEntity.attributes.caption || null) : null;
+        if( lastCaption && this.cs.lastCaption !== lastCaption ) {
+            this._log( `caption-changed: updating library` );
+            this.asyncLoadLibrary( this._cameraIndex ).then( () => {
+                this.mergeLibraries();
+                this._updateLibraryView();
+            });
+            this.cs.lastCaption = lastCaption;
         }
 
         // IMAGE 
@@ -3202,6 +3226,7 @@ class AarloGlance extends HTMLElement {
             autoPlayTimer: null,
             details:       {},
             lastRecording: null,
+            lastCaption:   null,
             image:         null,
             imageBase:     null,
         }

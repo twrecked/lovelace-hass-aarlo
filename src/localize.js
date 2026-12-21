@@ -23,6 +23,9 @@ const DEFAULT_MESSAGES = {
         captured:      "captured",
         duration:      "duration",
         reason:        "reason",
+        caption:       "caption",
+        people:        "people",
+        vehicles:      "vehicles",
     },
     video: {
         left: "Pan left",

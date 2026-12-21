@@ -618,7 +618,19 @@ export class AarloGlance extends HTMLElement {
                 this._log( `no-videos: clearing library` )
                 this.ls.recordings    = []
                 this.cs.lastRecording = null
+                this.cs.lastCaption   = null
             }
+        }
+
+        const lastCaptureEntity = this._getState(this.cc.lastCaptureId, null);
+        const lastCaption = lastCaptureEntity && lastCaptureEntity.attributes ? (lastCaptureEntity.attributes.caption || null) : null;
+        if( lastCaption && this.cs.lastCaption !== lastCaption ) {
+            this._log( `caption-changed: updating library` );
+            this.asyncLoadLibrary( this._cameraIndex ).then( () => {
+                this.mergeLibraries();
+                this._updateLibraryView();
+            });
+            this.cs.lastCaption = lastCaption;
         }
 
         // IMAGE 
@@ -1132,6 +1144,7 @@ export class AarloGlance extends HTMLElement {
             autoPlayTimer: null,
             details:       {},
             lastRecording: null,
+            lastCaption:   null,
             image:         null,
             imageBase:     null,
         }
