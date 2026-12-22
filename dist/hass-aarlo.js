@@ -1,4 +1,4 @@
-const CARD_VERSION = "0.4.0-beta.3";
+const CARD_VERSION = "0.4.0-beta.4";
 
 const DEFAULT_MESSAGES = {
     author: {
@@ -2687,14 +2687,18 @@ class AarloGlance extends HTMLElement {
         // - having one or more recordings to none
         // - having new recordings
         if( "last_video" in camera.attributes ) {
-            if( this.cs.lastRecording !== camera.attributes.last_video ) {
-                this._log( `video-changed: updating library` );
-                this.asyncLoadLibrary( this._cameraIndex ).then( () => {
+            const attrs = this._getState(this.cc.lastCaptureId, null)?.attributes;
+            const metadata = JSON.stringify([attrs?.caption, attrs?.recognized_people, attrs?.recognized_vehicles]);
+            const changed = this.cs.lastRecording !== camera.attributes.last_video;
+            const enriched = attrs?.caption || attrs?.recognized_people?.length || attrs?.recognized_vehicles?.length;
+            if( changed || (enriched && this.cs.lastCaption !== metadata) ) {
+                this.asyncLoadLibrary( this._cameraIndex, true ).then( () => {
                     this.mergeLibraries();
                     this._updateLibraryView();
                 });
                 this.cs.lastRecording = camera.attributes.last_video;
             }
+            this.cs.lastCaption = metadata;
         } else {
             if( this.cs.lastRecording !== null ) {
                 this._log( `no-videos: clearing library` );
@@ -2702,17 +2706,6 @@ class AarloGlance extends HTMLElement {
                 this.cs.lastRecording = null;
                 this.cs.lastCaption   = null;
             }
-        }
-
-        const lastCaptureEntity = this._getState(this.cc.lastCaptureId, null);
-        const lastCaption = lastCaptureEntity && lastCaptureEntity.attributes ? (lastCaptureEntity.attributes.caption || null) : null;
-        if( lastCaption && this.cs.lastCaption !== lastCaption ) {
-            this._log( `caption-changed: updating library` );
-            this.asyncLoadLibrary( this._cameraIndex ).then( () => {
-                this.mergeLibraries();
-                this._updateLibraryView();
-            });
-            this.cs.lastCaption = lastCaption;
         }
 
         // IMAGE 
@@ -3604,13 +3597,31 @@ class AarloGlance extends HTMLElement {
      * @param index camera to index to use
      * @returns {Promise<void>}
      */
-    async asyncLoadLibrary( index ) {
-        try {
-            this._ls[index].recordings = await this.wsLoadLibrary( index );
-        } catch(err) {
-            this._log(err);
-            this._ls[index].recordings = [];
+    async asyncLoadLibrary( index, changed = false ) {
+        const state = this._ls[index];
+        if( state.loading ) {
+            // A newer recording or caption may have arrived after the request left.
+            if( changed ) state.reload = true;
+            return state.loading
         }
+        state.loading = this._loadLibraryPages(index, state);
+        try {
+            await state.loading;
+        } finally {
+            state.loading = null;
+        }
+    }
+
+    async _loadLibraryPages( index, state ) {
+        do {
+            state.reload = false;
+            try {
+                state.recordings = await this.wsLoadLibrary( index );
+            } catch(err) {
+                this._log(err);
+                state.recordings = [];
+            }
+        } while( state.reload && this._ls[index] === state )
     }
 
     async asyncLoadLibraries( ) {
