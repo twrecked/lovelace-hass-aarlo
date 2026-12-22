@@ -155,6 +155,15 @@ export const LibraryViewMixin = {
             if ( video.trigger && video.trigger !== '' ) {
                 captured_text += `\n${this._i.library.reason}: ${this._i.trigger[video.trigger.toLowerCase()]}`
             }
+            if ( video.caption && video.caption !== '' ) {
+                captured_text += `\n${this._i.library.caption || "caption"}: ${video.caption}`
+            }
+            if ( video.people && video.people.length > 0 ) {
+                captured_text += `\n${this._i.library.people || "people"}: ${video.people.join(', ')}`
+            }
+            if ( video.vehicles && video.vehicles.length > 0 ) {
+                captured_text += `\n${this._i.library.vehicles || "vehicles"}: ${video.vehicles.join(', ')}`
+            }
             this._set( id,{title: captured_text, alt: captured_text, src: video.thumbnail} )
             this._show( id )
     
